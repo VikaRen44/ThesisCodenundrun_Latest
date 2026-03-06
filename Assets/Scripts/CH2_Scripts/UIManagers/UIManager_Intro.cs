@@ -18,6 +18,24 @@ public class UIManager_Intro : MonoBehaviour
     [Header("Instruction UI")]
     public GameObject instructionPanel;
 
+    [Header("Sort Key UI")]
+    [Tooltip("Displays the current sorting rule/content type.")]
+    public TextMeshProUGUI sortKeyText;
+
+    [Header("Heap Generation")]
+    [Tooltip("How many boxes to generate.")]
+    public int nodeCount = 7;
+
+    [Tooltip("Minimum random value (inclusive).")]
+    public int minRandomValue = 1;
+
+    [Tooltip("Maximum random value (inclusive). Supports 3-digit values.")]
+    public int maxRandomValue = 999;
+
+    [Header("Runtime Content Randomization")]
+    [Tooltip("If true, the displayed content type changes each time the scene starts/reloads.")]
+    public bool randomizeContentEachPlay = true;
+
     [Header("Swap Animation")]
     [Tooltip("Seconds to animate a swap between two nodes.")]
     public float swapAnimDuration = 0.28f;
@@ -62,6 +80,15 @@ public class UIManager_Intro : MonoBehaviour
     // Mapping: heap index -> ui index representing that node
     private readonly List<int> _uiIndexAtHeapIndex = new List<int>();
 
+    private enum DisplayContentType
+    {
+        PlainNumber,
+        WeightKg,
+        StorageHours
+    }
+
+    private DisplayContentType currentContentType = DisplayContentType.PlainNumber;
+
     public void ShowInstructions()
     {
         if (instructionPanel != null)
@@ -76,11 +103,27 @@ public class UIManager_Intro : MonoBehaviour
 
     void Start()
     {
-        heapManager.GenerateRandomHeap(7);
+        SelectRandomContentType();
+
+        int maxExclusive = Mathf.Max(minRandomValue + 1, maxRandomValue + 1);
+        heapManager.GenerateRandomHeap(nodeCount, minRandomValue, maxExclusive);
 
         BuildUIOnce(heapManager.heap.Count);
         RefreshUI();
         UpdateStatus();
+        UpdateSortKeyText();
+    }
+
+    void SelectRandomContentType()
+    {
+        if (!randomizeContentEachPlay)
+        {
+            currentContentType = DisplayContentType.PlainNumber;
+            return;
+        }
+
+        int pick = Random.Range(0, 3);
+        currentContentType = (DisplayContentType)pick;
     }
 
     // =========================
@@ -143,10 +186,49 @@ public class UIManager_Intro : MonoBehaviour
             int uiIndex = _uiIndexAtHeapIndex[heapIndex];
 
             _nodeRects[uiIndex].anchoredPosition = GetNodePosition(heapIndex);
-            _nodeTexts[uiIndex].text = heapManager.heap[heapIndex].ToString();
+            _nodeTexts[uiIndex].text = FormatDisplayValue(heapManager.heap[heapIndex]);
         }
 
         ApplyHighlightAndClicks();
+        UpdateSortKeyText();
+    }
+
+    string FormatDisplayValue(int value)
+    {
+        switch (currentContentType)
+        {
+            case DisplayContentType.WeightKg:
+                return value + " kg";
+
+            case DisplayContentType.StorageHours:
+                return value + " hr";
+
+            case DisplayContentType.PlainNumber:
+            default:
+                return value.ToString();
+        }
+    }
+
+    void UpdateSortKeyText()
+    {
+        if (sortKeyText == null)
+            return;
+
+        switch (currentContentType)
+        {
+            case DisplayContentType.WeightKg:
+                sortKeyText.text = "Sort key: WEIGHT [lighter values on top]";
+                break;
+
+            case DisplayContentType.StorageHours:
+                sortKeyText.text = "Sort key: STORAGE TIME [shorter time on top]";
+                break;
+
+            case DisplayContentType.PlainNumber:
+            default:
+                sortKeyText.text = "Sort key: VALUE [smaller numbers on top]";
+                break;
+        }
     }
 
     void ApplyHighlightAndClicks()
@@ -280,9 +362,26 @@ public class UIManager_Intro : MonoBehaviour
             return;
 
         if (heapIsComplete)
+        {
             statusText.text = "All boxes are safely stacked!";
-        else
-            statusText.text = "These boxes are stacked carelessly. Make sure lighter (lower number) boxes are always placed above heavier (higher number) ones so nothing gets crushed.";
+            return;
+        }
+
+        switch (currentContentType)
+        {
+            case DisplayContentType.WeightKg:
+                statusText.text = "These boxes are stacked carelessly. Make sure lighter boxes are always placed above heavier ones so nothing gets crushed.";
+                break;
+
+            case DisplayContentType.StorageHours:
+                statusText.text = "These boxes are stacked carelessly. Make sure shorter storage-time boxes are always placed above longer ones so the order stays stable.";
+                break;
+
+            case DisplayContentType.PlainNumber:
+            default:
+                statusText.text = "These boxes are stacked carelessly. Make sure lower number boxes are always placed above higher number ones so nothing gets crushed.";
+                break;
+        }
     }
 
     void CompleteIntroHeap()

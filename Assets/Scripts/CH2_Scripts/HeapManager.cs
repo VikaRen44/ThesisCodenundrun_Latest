@@ -7,11 +7,20 @@ public class HeapManager : MonoBehaviour
 
     public void GenerateRandomHeap(int count)
     {
+        // Default now supports up to 3-digit values
+        GenerateRandomHeap(count, 1, 1000); // 1 to 999
+    }
+
+    public void GenerateRandomHeap(int count, int minInclusive, int maxExclusive)
+    {
         heap.Clear();
+
+        if (maxExclusive <= minInclusive)
+            maxExclusive = minInclusive + 1;
 
         for (int i = 0; i < count; i++)
         {
-            heap.Add(Random.Range(10, 99));
+            heap.Add(Random.Range(minInclusive, maxExclusive));
         }
     }
 
@@ -55,7 +64,8 @@ public class HeapManager : MonoBehaviour
         heap[0] = heap[heap.Count - 1];
         heap.RemoveAt(heap.Count - 1);
 
-        Heapify(0, heap.Count);
+        if (heap.Count > 0)
+            Heapify(0, heap.Count);
 
         return max;
     }
